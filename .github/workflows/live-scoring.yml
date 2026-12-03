@@ -49,11 +49,12 @@ permissions:
   id-token: write
 
 jobs:
-  build-and-deploy:
+  # Build and deploy are separate jobs (as in GitHub's own Pages template): when
+  # deploy-pages ran in the same job, right after upload, GitHub often hadn't
+  # listed the new artifact yet and the run failed with 'No artifacts named
+  # "github-pages" were found'. The deploy job also retries once after a pause.
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
 
@@ -76,5 +77,20 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
+    steps:
       - id: deploy
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Wait before retrying deploy
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
