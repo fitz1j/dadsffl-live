@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140" role="img" aria-label="Tartan piper">
+  <defs>
+    <pattern id="kilt" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="10" height="10" fill="#a3162f"/>
+      <rect x="3" width="3" height="10" fill="#1d1517" opacity=".7"/>
+      <rect y="3" width="10" height="3" fill="#1d1517" opacity=".7"/>
+      <rect x="8" width="1" height="10" fill="#fff" opacity=".8"/>
+      <rect y="8" width="10" height="1" fill="#fff" opacity=".8"/>
+    </pattern>
+    <clipPath id="shield"><path d="M8 6 H112 V70 C112 104 88 124 60 136 C32 124 8 104 8 70 Z"/></clipPath>
+  </defs>
+
+  <!-- shield -->
+  <path d="M8 6 H112 V70 C112 104 88 124 60 136 C32 124 8 104 8 70 Z" fill="#a3162f"/>
+  <g clip-path="url(#shield)" opacity=".18">
+    <rect x="0" y="0" width="120" height="140" fill="url(#kilt)"/>
+  </g>
+  <path d="M8 6 H112 V70 C112 104 88 124 60 136 C32 124 8 104 8 70 Z" fill="none" stroke="#fff" stroke-width="4"/>
+  <path d="M13 11 H107 V70 C107 101 85 119 60 130 C35 119 13 101 13 70 Z" fill="none" stroke="#1d1517" stroke-width="1.5"/>
+
+  <g stroke="#1d1517" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- drones, over the right shoulder -->
+    <g stroke="#fff" stroke-width="3.2">
+      <line x1="72" y1="58" x2="84" y2="20"/>
+      <line x1="76" y1="58" x2="93" y2="26"/>
+      <line x1="80" y1="60" x2="100" y2="34"/>
+    </g>
+    <circle cx="84" cy="19" r="3" fill="#fff"/>
+    <circle cx="93" cy="25" r="3" fill="#fff"/>
+    <circle cx="100" cy="33" r="3" fill="#fff"/>
+
+    <!-- legs, hose and brogues -->
+    <rect x="47" y="104" width="8" height="19" fill="#fff"/>
+    <rect x="65" y="104" width="8" height="19" fill="#fff"/>
+    <ellipse cx="50" cy="125" rx="7" ry="3" fill="#1d1517"/>
+    <ellipse cx="70" cy="125" rx="7" ry="3" fill="#1d1517"/>
+
+    <!-- kilt -->
+    <path d="M45 82 H75 L80 106 H40 Z" fill="url(#kilt)" stroke="#fff"/>
+    <!-- jacket -->
+    <path d="M44 53 Q60 47 76 53 L74 83 H46 Z" fill="#1d1517" stroke="#fff"/>
+    <!-- sporran -->
+    <rect x="55" y="85" width="10" height="12" rx="3" fill="#fff"/>
+
+    <!-- bag, under the right arm -->
+    <ellipse cx="80" cy="66" rx="11" ry="8" transform="rotate(-25 80 66)" fill="url(#kilt)" stroke="#fff"/>
+
+    <!-- head and bonnet -->
+    <circle cx="60" cy="40" r="8.5" fill="#fff"/>
+    <ellipse cx="60" cy="30" rx="13" ry="4.5" fill="#1d1517" stroke="#fff"/>
+    <circle cx="60" cy="24" r="3" fill="#a3162f" stroke="#fff"/>
+
+    <!-- blowpipe and chanter -->
+    <line x1="63" y1="44" x2="72" y2="58" stroke="#fff" stroke-width="2.4"/>
+    <line x1="60" y1="47" x2="62" y2="80" stroke="#fff" stroke-width="3"/>
+
+    <!-- arms -->
+    <path d="M45 55 Q44 66 59 62" fill="none" stroke="#fff" stroke-width="5"/>
+    <path d="M75 55 Q86 63 63 72" fill="none" stroke="#fff" stroke-width="5"/>
+  </g>
+</svg>

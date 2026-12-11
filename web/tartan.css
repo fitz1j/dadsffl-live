@@ -1,0 +1,119 @@
+/* ==========================================================================
+   DadsFFL — Scotia-Glenville Tartans skin
+   Crimson & white (the school colors) with a crimson/black/white plaid.
+
+   Loaded AFTER each page's own <style>, so it only has to re-point the
+   design tokens. The site has two token families:
+     A) index.html, live.html        --page / --surface-1 / --text-* / --grid
+     B) every other page             --paper / --ink / --line / --turf ...
+   Both are remapped here, for light, auto-dark and forced-dark.
+   ========================================================================== */
+
+:root {
+  --sg-crimson: #a3162f;
+  --sg-crimson-deep: #6e0e1f;
+  --sg-black: #1d1517;
+  --sg-white: #ffffff;
+  --sg-plaid:
+    repeating-linear-gradient(90deg,
+      transparent 0 10px, rgba(0,0,0,.55) 10px 19px, transparent 19px 23px,
+      rgba(255,255,255,.75) 23px 24px, transparent 24px 32px),
+    repeating-linear-gradient(0deg,
+      transparent 0 10px, rgba(0,0,0,.55) 10px 19px, transparent 19px 23px,
+      rgba(255,255,255,.75) 23px 24px, transparent 24px 32px);
+
+  /* family A */
+  --page: #faf6f5; --surface-1: #ffffff;
+  --text-primary: #1d1517; --text-secondary: #54474a; --text-muted: #8a7b7e;
+  --grid: #e8dcdc; --border: rgba(110,14,31,0.14); --muted-fill: #ece2e2;
+
+  /* family B */
+  --paper: #faf6f5; --paper-raised: #ffffff; --paper-sunk: #f2eaea;
+  --ink: #1d1517; --ink-soft: #54474a; --ink-faint: #8a7b7e;
+  --line: #e4d6d7; --line-soft: #eee4e4;
+  --turf: #a3162f; --turf-deep: #6e0e1f; --turf-tint: #f7e4e7;
+  --gold: #a8841c; --gold-tint: #f4ebd2;
+  /* divisions: tartan green and tartan blue, so neither fights the crimson */
+  --clemenza: #2d6a45; --clemenza-tint: #e2efe6;
+  --tessio: #2f5580; --tessio-tint: #e0e8f1;
+  --on-div: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sg-crimson: #c8283f;
+    --page: #151011; --surface-1: #201819;
+    --text-primary: #f4eded; --text-secondary: #c4b4b6; --text-muted: #8f8082;
+    --grid: #33272a; --border: rgba(255,255,255,0.10); --muted-fill: #33272a;
+
+    --paper: #151011; --paper-raised: #201819; --paper-sunk: #100c0d;
+    --ink: #f4eded; --ink-soft: #c4b4b6; --ink-faint: #8f8082;
+    --line: #3a2c2e; --line-soft: #2b2022;
+    --turf: #e8596e; --turf-deep: #f4a5b1; --turf-tint: #3b1a20;
+    --gold: #e0bc55; --gold-tint: #33301c;
+    --clemenza: #6cc08f; --clemenza-tint: #1c3326;
+    --tessio: #86b2de; --tessio-tint: #1d2a3a;
+    --on-div: #151011;
+  }
+}
+:root[data-theme="dark"] {
+  --sg-crimson: #c8283f;
+  --page: #151011; --surface-1: #201819;
+  --text-primary: #f4eded; --text-secondary: #c4b4b6; --text-muted: #8f8082;
+  --grid: #33272a; --border: rgba(255,255,255,0.10); --muted-fill: #33272a;
+
+  --paper: #151011; --paper-raised: #201819; --paper-sunk: #100c0d;
+  --ink: #f4eded; --ink-soft: #c4b4b6; --ink-faint: #8f8082;
+  --line: #3a2c2e; --line-soft: #2b2022;
+  --turf: #e8596e; --turf-deep: #f4a5b1; --turf-tint: #3b1a20;
+  --gold: #e0bc55; --gold-tint: #33301c;
+  --clemenza: #6cc08f; --clemenza-tint: #1c3326;
+  --tessio: #86b2de; --tessio-tint: #1d2a3a;
+  --on-div: #151011;
+}
+
+/* Plaid band across the top of every page */
+body::before {
+  content: ""; display: block; height: 12px;
+  background-color: var(--sg-crimson);
+  background-image: var(--sg-plaid);
+  border-bottom: 2px solid var(--sg-black);
+}
+
+/* ---- Home-page masthead ------------------------------------------------- */
+.tartan-mast {
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; gap: 16px;
+  margin: 14px 0 6px; padding: 16px 18px;
+  border-radius: 14px; border: 2px solid var(--sg-black);
+  background-color: var(--sg-crimson);
+  background-image:
+    linear-gradient(90deg, rgba(110,14,31,.92) 0%, rgba(110,14,31,.80) 55%, rgba(110,14,31,.35) 100%),
+    var(--sg-plaid);
+  color: #fff; box-shadow: var(--shadow);
+}
+.tartan-mast .crest { flex: 0 0 auto; width: 64px; height: 75px; display: block;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.tartan-mast .words { flex: 1 1 auto; min-width: 0; }
+.tartan-mast .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; opacity: .85; }
+.tartan-mast h1 { margin: 2px 0 0; font-family: Oswald, system-ui, sans-serif;
+  font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: .01em; }
+.tartan-mast .tag { margin-top: 5px; font-size: 13px; opacity: .92; }
+.tartan-mast .theme-toggle { position: absolute; top: 10px; right: 12px;
+  background: rgba(0,0,0,.28); border-color: rgba(255,255,255,.35); color: #fff; }
+.tartan-mast .theme-toggle:hover { background: rgba(0,0,0,.45); color: #fff; }
+@media (max-width: 480px) {
+  .tartan-mast { padding: 14px; gap: 12px; }
+  .tartan-mast .crest { width: 50px; height: 58px; }
+  .tartan-mast h1 { font-size: 27px; }
+  .tartan-mast .theme-toggle { position: static; align-self: flex-start; }
+}
+
+/* Home-page cards: crimson rule down the left edge */
+.hero { border-left: 4px solid var(--sg-crimson); }
+.hero:hover { border-color: var(--sg-crimson); }
+.weeks a:hover { border-color: var(--sg-crimson); }
+
+/* Small crest beside the brand on the other pages */
+.sg-mini { display: inline-block; width: 18px; height: 21px; vertical-align: -4px; margin-right: 6px; }
