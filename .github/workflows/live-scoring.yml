@@ -72,6 +72,8 @@ jobs:
           cp web/players.html _site/players.html
           cp web/waivers.html _site/waivers.html
           cp web/waiver-engine.js _site/waiver-engine.js
+          cp web/tartan.css _site/tartan.css
+          cp web/piper.svg _site/piper.svg
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
