@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DadsFFL Weekly</title>
+<title>DadsFFL Scoreboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Libre+Franklin:ital,wght@0,400;0,500;0,600;0,700;1,500&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -342,6 +342,18 @@
   .copy-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--turf); }
   .copy-btn:disabled { opacity: 0.45; cursor: default; }
   .copy-btn.done { background: var(--turf); border-color: var(--turf); color: var(--on-div, #fff); }
+  .plr.pick .mark { align-self: center; justify-self: center; width: 16px; height: 16px; line-height: 16px; text-align: center;
+    font-size: 11px; font-weight: 700; border-radius: 2px; color: var(--on-div); background: var(--turf); }
+  .plr.pick.out .mark { background: none; }
+  .side .nm a, .tile .ab a { color: inherit; text-decoration: none; }
+  .side .nm a:hover { text-decoration: underline; }
+  .col-head a.tp { margin-left: 8px; color: var(--turf); text-decoration: none; letter-spacing: 0.08em; }
+  .col-head a.tp:hover { text-decoration: underline; }
+  .teams-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .teams-nav a { font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-decoration: none;
+    padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper-raised); color: var(--ink-soft); }
+  .teams-nav a:hover { border-color: var(--turf); color: var(--ink); }
+  .tbd { padding: 16px 18px; font-size: 14px; color: var(--ink-soft); background: var(--paper-raised); border: 1px solid var(--line); margin-top: 16px; }
   .side .sub-pts { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; color: var(--ink-faint); letter-spacing: 0.04em; }
 </style>
 <link rel="icon" href="piper.svg" type="image/svg+xml">
@@ -354,13 +366,14 @@
     <div class="brand">
       <a class="home" href="./">&larr; <img class="sg-mini" src="piper.svg" alt="">DadsFFL</a>
       <div class="eyebrow">2026 Regular Season</div>
-      <h1 id="title">Weekly Head-to-Head</h1>
-      <p class="sub">Each week's four DADS matchups, scored live from ESPN box scores against the roster each team actually carried that week.</p>
+      <h1 id="title">Scoreboard</h1>
+      <p class="sub">Each week's four DADS matchups, scored live from ESPN box scores against the roster each team actually carried that week. Lineups are set on each team's page.</p>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">Theme: auto</button>
   </div>
 
-  <p class="note"><b>Only checked players count.</b> Tick the box next to a player to put him in that team's lineup &mdash; a team's score is the sum of its checked players, and a team with nothing checked scores 0. Checks are saved for everyone who views the page. A lineup is 1&nbsp;K, 1&nbsp;QB, 3&nbsp;RB, 1&nbsp;TE, 3&nbsp;WR (wide receivers or extra tight ends), 1&nbsp;DL/LB and 1&nbsp;DB (Rule VI-A): once a position is full, its other boxes are greyed out, and each roster shows which spots are still open. A player's box locks once his NFL game kicks off (Rule VI-C). Rosters follow the waiver wire: a player claimed after week N is on the roster from week N+1.</p>
+  <p class="note"><b>Only checked players count.</b> A team's score is the sum of the players in its lineup (&#10003;); a team with no lineup scores 0. Lineups are set by each GM on their <b>team page</b> &mdash; tap a team name, or pick one here:</p>
+  <nav class="teams-nav" id="teamsNav" aria-label="Team pages"></nav>
   <div id="pickWarn"></div>
 
   <div class="sec-head">
@@ -379,7 +392,6 @@
   <div class="toolbar">
     <div class="wk-meta" id="wkMeta"></div>
     <div class="btns">
-      <button class="toggle" id="overrideBtn" type="button" title="Commissioner only: unlock players whose games have started">Kickoff locks: on</button>
       <button class="toggle" id="filterBtn" type="button">Showing: full roster</button>
     </div>
   </div>
@@ -391,7 +403,7 @@
     Rosters: <code>Pre-Season Rosters</code> tab of the commissioner's 2026 roster workbook for week 1, then the <code>2026 Waiver Wires</code> log applied week by week (this reproduces the <code>Current Rosters</code> tab exactly for week 4).
     Schedule: the commissioner's 2026 weekly stats workbook.
     Players are matched to box scores by name, with NFL team used to break ties.
-    Lineup checks are stored in the league's Supabase database (<code>lineup_picks</code>) and re-read every 60 seconds.
+    Lineups are stored in the league's Supabase database (<code>lineup_picks</code>), set on the <a href="team.html">team pages</a>, and re-read here every 60 seconds.
   </footer>
 </div>
 
@@ -416,7 +428,7 @@
     NUTS: { name: "The Ironnuts",              abbrev: "NUTS", division: "Tessio" }
   };
 
-  // 2026 regular season (weeks 1-15), from the commissioner's weekly stats workbook.
+  // 2026 regular season (weeks 1-15), from the commissioner's weekly stats workbook. Weeks 16-17 are the playoffs.
   const SCHEDULE = {
     1:  [["PD","WILD"],["OS","FAB"],["SV","NUTS"],["RHR","COM"]],
     2:  [["PD","FAB"],["OS","WILD"],["SV","COM"],["RHR","NUTS"]],
@@ -433,6 +445,7 @@
     13: [["PD","WILD"],["OS","FAB"],["SV","NUTS"],["RHR","COM"]],
     14: [["PD","FAB"],["OS","WILD"],["SV","COM"],["RHR","NUTS"]],
     15: [["PD","OS"],["FAB","WILD"],["SV","RHR"],["COM","NUTS"]]
+    // Playoffs: add 16: [[...],...] and 17: [[...],...] here once the matchups are set.
   };
 
   // Week-1 rosters ([slot, player, NFL team]) and every waiver move and trade since.
@@ -552,6 +565,7 @@
   const pickKey = (team, name) => team + "|" + name;
 
   async function loadPicks(w) {
+    if (!w.id) { picks[w.n] = new Set(); return; }
     try {
       const rows = await getJSON("/lineup_picks?week_id=eq." + w.id + "&select=team,player&limit=1000");
       picks[w.n] = new Set(rows.map(r => pickKey(r.team, r.player)));
@@ -559,25 +573,16 @@
     } catch (e) {
       picksOK = false;
       if (!picks[w.n]) picks[w.n] = new Set();
-      showPickWarn("<b>Lineup checks can't be saved right now.</b> The page couldn't reach the lineup table (" + esc(e.message) + "), so every team shows 0 and the boxes are disabled.");
+      showPickWarn("<b>Lineups can't be read right now.</b> The page couldn't reach the lineup table (" + esc(e.message) + "), so every team shows 0.");
     }
   }
   function showPickWarn(html) {
     document.getElementById("pickWarn").innerHTML = html ? '<p class="warn">' + html + "</p>" : "";
   }
 
-  async function writePick(w, team, name, on) {
-    const base = REST_BASE + "/lineup_picks";
-    const res = on
-      ? await fetch(base, { method: "POST",
-          headers: Object.assign({ "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" }, REST_HEADERS),
-          body: JSON.stringify({ week_id: w.id, team, player: name }) })
-      : await fetch(base + "?week_id=eq." + w.id + "&team=eq." + encodeURIComponent(team) +
-          "&player=eq." + encodeURIComponent(name), { method: "DELETE", headers: Object.assign({ Prefer: "return=minimal" }, REST_HEADERS) });
-    if (!res.ok) throw new Error("save failed (" + res.status + ")");
-  }
-
+  const emptyStats = () => ({ games: [], byName: {}, byTeam: {}, at: Date.now() });
   async function loadWeekStats(w) {
+    if (!w.id) return emptyStats();
     const games = await getJSON("/games?week_id=eq." + w.id +
       "&select=id,home_abbrev,away_abbrev,home_score,away_score,state,status_detail");
     let lines = [];
@@ -741,8 +746,8 @@
 
   /* ---------------- week view ---------------- */
   let cur = null;
-  let showAll = true;
-  try { showAll = localStorage.getItem("ffl-wk-all") !== "0"; } catch (e) {}
+  let showAll = false;
+  try { showAll = localStorage.getItem("ffl-sb-all") === "1"; } catch (e) {}
   const filterBtn = document.getElementById("filterBtn");
 
   function playerLine(p, code) {
@@ -766,14 +771,10 @@
       else if (k) s = "no stats yet · kicked off " + esc(kickoffText(k)) + " · " + esc(k.label);
       else s = "no stats yet";
     }
-    const locked = p.locked && !lockOverride;
-    const why = locked ? "game has kicked off — locked" : p.full;
-    const off = !picksOK || locked || !!p.full;
-    return `<div class="plr pick ${p.on ? "in" : "out"}${p.pts > 0 ? "" : " zero"}${p.bye ? " bye" : ""}${locked ? " locked" : ""}">
+    return `<div class="plr pick ${p.on ? "in" : "out"}${p.pts > 0 ? "" : " zero"}${p.bye ? " bye" : ""}">
         ${p.bye
-          ? `<span class="byetag" title="${esc(p.team)} is on bye — can't be selected" aria-label="${esc(p.name)} is on bye this week">BYE</span>`
-          : `<input type="checkbox" data-team="${esc(code)}" data-player="${esc(p.name)}"${p.on ? " checked" : ""}${off ? " disabled" : ""}
-          ${why ? `title="${esc(why)}" ` : ""}aria-label="Count ${esc(p.name)} for ${esc(TEAMS[code].abbrev)}${why ? " (" + esc(why) + ")" : ""}">`}
+          ? `<span class="byetag" title="${esc(p.team)} is on bye">BYE</span>`
+          : `<span class="mark" title="${p.on ? "in the lineup" : "not in the lineup"}" aria-label="${p.on ? "in the lineup" : "bench"}">${p.on ? "&#10003;" : ""}</span>`}
         <span class="badge ${badgeClass(p.pos)}">${esc(p.pos)}</span>
         <span class="who">
           <span class="n">${esc(p.name)}<span class="nfl">${esc(p.team)}</span>${p.added === cur ? `<span class="chg">${p.via === "trade" ? "trade" : p.via === "nfl" ? "new NFL team" : "waiver add"}</span>` : ""}</span>
@@ -793,7 +794,7 @@
     const list = showAll ? t.players : t.players.filter(p => p.on);
     const left = t.left ? ` · ${t.left} still to play` : "";
     return `<div class="col">
-        <div class="col-head"><span>${esc(TEAMS[code].abbrev)} roster<button class="copy-btn" type="button" data-copy="${code}"${t.picked ? "" : " disabled"} title="Copy checked players as Position Player Team, one per line">Copy lineup</button></span><span class="cnt"><b>${t.picked}</b> of ${t.players.length} checked${left}${needLine(t.status)}</span></div>
+        <div class="col-head"><span>${esc(TEAMS[code].abbrev)} roster<a class="tp" href="team.html?team=${code}&week=${cur}">team page &rarr;</a><button class="copy-btn" type="button" data-copy="${code}"${t.picked ? "" : " disabled"} title="Copy checked players as Position Player Team, one per line">Copy lineup</button></span><span class="cnt"><b>${t.picked}</b> of ${t.players.length} checked${left}${needLine(t.status)}</span></div>
         ${list.map(p => playerLine(p, code)).join("") || '<div class="plr zero"><span></span><span class="who"><span class="s none">No players checked yet.</span></span><span></span></div>'}
       </div>`;
   }
@@ -801,9 +802,9 @@
   function renderWeek() {
     const w = WEEKS.find(x => x.n === cur);
     document.querySelectorAll("#tabs .tab").forEach(t => t.setAttribute("aria-selected", +t.dataset.n === cur ? "true" : "false"));
-    document.getElementById("title").textContent = "Week " + cur + " Head-to-Head";
+    document.getElementById("title").textContent = (cur >= 16 ? "Playoffs · Week " : "Week ") + cur + " Scoreboard";
     document.title = "DadsFFL Week " + cur;
-    filterBtn.textContent = showAll ? "Showing: full roster" : "Showing: checked only";
+    filterBtn.textContent = showAll ? "Showing: full roster" : "Showing: lineups only";
     document.getElementById("weekWarn").innerHTML = cur > ROSTERS_THROUGH
       ? `<p class="warn"><b>Rosters not yet updated for week ${cur}.</b> Waiver moves are entered through week ${ROSTERS_THROUGH}, so this week is using week-${ROSTERS_THROUGH} rosters.</p>` : "";
     const stats = cache[cur];
@@ -813,6 +814,11 @@
     document.getElementById("wkMeta").textContent = "NFL " + w.title + " · " + fin + " of " + gamesInWeek(cur) + " games final" + (live ? " · " + live + " live" : "") + " · updated " + new Date(stats.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     const pill = sc.allFinal ? '<span class="pill final">Final</span>' : (sc.started ? '<span class="pill live">In progress</span>' : '<span class="pill">Not started</span>');
     const games = SCHEDULE[cur] || [];
+    if (!games.length) {
+      document.getElementById("board").innerHTML = "";
+      document.getElementById("games").innerHTML = `<div class="tbd"><b>${cur >= 16 ? "Playoff matchups" : "Matchups"} for week ${cur} aren't set yet.</b> ${cur >= 16 ? "They're set after week 15. " : ""}GMs can still set their week-${cur} lineups on their team pages.</div>`;
+      return;
+    }
     const state = sc.allFinal ? "Final" : (sc.started ? "In progress" : "Not started");
     document.getElementById("board").innerHTML = games.map(([a, b], i) => {
       const A = sc.teams[a], B = sc.teams[b], diff = A.pts - B.pts;
@@ -830,12 +836,12 @@
       return `<div class="game" id="game-${i}">
           <div class="score">
             <div class="side${cls(aw)}"><span class="meta">${esc(TEAMS[a].division)}</span>
-              <span class="nm">${esc(TEAMS[a].name)}</span><span class="pts">${fmt(A.pts)}</span>
+              <span class="nm"><a href="team.html?team=${a}&week=${cur}">${esc(TEAMS[a].name)}</a></span><span class="pts">${fmt(A.pts)}</span>
               <span class="sub-pts">${A.picked} checked · ${fmt(A.all)} if all ${A.size}</span></div>
             <div class="vs"><span class="v">VS</span>${pill}
               <span class="marg">${diff ? (sc.allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : "tied"}</span></div>
             <div class="side right${cls(bw)}"><span class="meta">${esc(TEAMS[b].division)}</span>
-              <span class="nm">${esc(TEAMS[b].name)}</span><span class="pts">${fmt(B.pts)}</span>
+              <span class="nm"><a href="team.html?team=${b}&week=${cur}">${esc(TEAMS[b].name)}</a></span><span class="pts">${fmt(B.pts)}</span>
               <span class="sub-pts">${B.picked} checked · ${fmt(B.all)} if all ${B.size}</span></div>
           </div>
           <div class="rosters">${rosterCol(a, A)}${rosterCol(b, B)}</div>
@@ -870,38 +876,6 @@
     } catch (e) { console.warn(e); }
   }, 60000);
 
-  // Checking / unchecking a player: update on screen right away, save, roll back on failure.
-  document.getElementById("games").addEventListener("change", async e => {
-    const box = e.target.closest('input[type="checkbox"][data-team]');
-    if (!box) return;
-    const n = cur, w = WEEKS.find(x => x.n === n);
-    const team = box.dataset.team, name = box.dataset.player, on = box.checked;
-    // Re-check the rules against current data (the boxes may be up to 60s stale).
-    const t = cache[n] && scoreWeek(n, cache[n]).teams[team];
-    const p = t && t.players.find(x => x.name === name);
-    const blocked = !p ? "" : (p.locked && !lockOverride) ? "his game has already kicked off" : (on ? p.full : "");
-    if (blocked) {
-      box.checked = !on;
-      showPickWarn("<b>Not changed.</b> " + esc(name) + " (" + esc(TEAMS[team].abbrev) + "): " + esc(blocked) + ".");
-      renderWeek();
-      return;
-    }
-    const set = picks[n] || (picks[n] = new Set());
-    if (on) set.add(pickKey(team, name)); else set.delete(pickKey(team, name));
-    saving++;
-    renderWeek();
-    try {
-      await writePick(w, team, name, on);
-    } catch (err) {
-      if (on) set.delete(pickKey(team, name)); else set.add(pickKey(team, name));
-      showPickWarn("<b>That change wasn't saved.</b> " + esc(name) + " (" + esc(TEAMS[team].abbrev) + ") — " + esc(err.message) + ". Try again.");
-    } finally {
-      saving--;
-      if (cur === n) renderWeek();
-      renderStandings();
-    }
-  });
-
   /* ---------------- copy lineup to clipboard ---------------- */
   // One line per checked player, in the page's lineup order: "K Ka'imi Fairbairn HOU".
   function lineupText(code) {
@@ -935,18 +909,33 @@
   });
 
   /* ---------------- boot ---------------- */
+  const LAST_WEEK = 17;   // weeks 16-17 are the DADS playoffs
+  // The week to open by default: the latest week with games under way, or the
+  // next one once every game in it is final.
+  async function currentWeek() {
+    const ids = WEEKS.filter(w => w.id).map(w => w.id);
+    if (!ids.length) return 1;
+    const rows = await getJSON("/games?select=week_id,state&week_id=in.(" + ids.join(",") + ")&limit=2000");
+    const n = Math.max(0, ...rows.map(r => (WEEKS.find(w => w.id === r.week_id) || {}).n || 0));
+    if (!n) return 1;
+    return weekComplete(n, rows.filter(r => WEEKS.find(w => w.id === r.week_id).n === n)) ? Math.min(n + 1, LAST_WEEK) : n;
+  }
   async function boot() {
+    document.getElementById("teamsNav").innerHTML = Object.keys(TEAMS).map(c =>
+      `<a href="team.html?team=${c}">${esc(TEAMS[c].name)}</a>`).join("");
     try {
       const all = await getJSON("/weeks?select=id,season_id,season_type,week_number,label,title" +
         "&season_type=eq.2&order=season_id.desc,week_number.asc");
       const season = all.length ? Math.max(...all.map(w => w.season_id)) : null;
-      WEEKS = all.filter(w => w.season_id === season && SCHEDULE[w.week_number])
-        .map(w => ({ n: w.week_number, id: w.id, label: w.label, title: w.title }));
-      if (!WEEKS.length) { document.getElementById("games").innerHTML = '<div class="status">No regular-season weeks yet.</div>'; return; }
+      WEEKS = [];
+      for (let n = 1; n <= LAST_WEEK; n++) {
+        const row = all.find(w => w.season_id === season && w.week_number === n);
+        WEEKS.push({ n, id: row ? row.id : null, label: row ? row.label : null, title: "Week " + n });
+      }
       document.getElementById("tabs").innerHTML = WEEKS.map(w =>
-        `<button class="tab" type="button" role="tab" data-n="${w.n}">Week ${w.n}</button>`).join("");
+        `<button class="tab" type="button" role="tab" data-n="${w.n}">${w.n >= 16 ? "Playoffs " : "Week "}${w.n}</button>`).join("");
       const q = +new URLSearchParams(location.search).get("week");
-      const start = WEEKS.some(w => w.n === q) ? q : WEEKS[WEEKS.length - 1].n;
+      const start = q >= 1 && q <= LAST_WEEK ? q : await currentWeek();
       await selectWeek(start, false);
       renderStandings();
     } catch (e) {
@@ -968,17 +957,9 @@
   document.getElementById("tabs").addEventListener("click", e => {
     const b = e.target.closest(".tab"); if (b) selectWeek(+b.dataset.n, true);
   });
-  const overrideBtn = document.getElementById("overrideBtn");
-  overrideBtn.addEventListener("click", () => {
-    if (!lockOverride && !confirm("Commissioner override: unlock players whose games have already kicked off?\n\nPosition limits still apply. The override lasts until you turn it off or reload the page.")) return;
-    lockOverride = !lockOverride;
-    overrideBtn.textContent = lockOverride ? "Kickoff locks: OVERRIDDEN" : "Kickoff locks: on";
-    overrideBtn.classList.toggle("on", lockOverride);
-    renderWeek();
-  });
   filterBtn.addEventListener("click", () => {
     showAll = !showAll;
-    try { localStorage.setItem("ffl-wk-all", showAll ? "1" : "0"); } catch (e) {}
+    try { localStorage.setItem("ffl-sb-all", showAll ? "1" : "0"); } catch (e) {}
     renderWeek();
   });
 
