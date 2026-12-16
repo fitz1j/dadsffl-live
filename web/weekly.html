@@ -429,6 +429,8 @@
   };
 
   // 2026 regular season (weeks 1-15), from the commissioner's weekly stats workbook. Weeks 16-17 are the playoffs.
+  // Playoffs: add 16: [[...],...] and 17: [[...],...] to SCHEDULE once the matchups are set.
+  // Keep SCHEDULE free of comments: waivers.html reads it as JSON.
   const SCHEDULE = {
     1:  [["PD","WILD"],["OS","FAB"],["SV","NUTS"],["RHR","COM"]],
     2:  [["PD","FAB"],["OS","WILD"],["SV","COM"],["RHR","NUTS"]],
@@ -445,7 +447,6 @@
     13: [["PD","WILD"],["OS","FAB"],["SV","NUTS"],["RHR","COM"]],
     14: [["PD","FAB"],["OS","WILD"],["SV","COM"],["RHR","NUTS"]],
     15: [["PD","OS"],["FAB","WILD"],["SV","RHR"],["COM","NUTS"]]
-    // Playoffs: add 16: [[...],...] and 17: [[...],...] here once the matchups are set.
   };
 
   // Week-1 rosters ([slot, player, NFL team]) and every waiver move and trade since.
