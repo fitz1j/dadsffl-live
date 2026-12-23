@@ -239,6 +239,12 @@
   .vs .v { font-family: Oswald, sans-serif; font-size: 12px; letter-spacing: 0.16em; color: var(--ink-faint); }
   .vs .marg { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; color: var(--gold); font-weight: 600; margin-top: 3px; white-space: nowrap; }
 
+  .bowl { font-family: Oswald, sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--turf); }
+  .tile .plus { font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 600; color: var(--gold); margin-right: auto; }
+  .tile .bowl { display: block; font-size: 11px; margin-bottom: 3px; }
+  .game > .bowl, .panel-bowl { padding: 8px 18px; font-size: 14px; text-align: center; border-bottom: 1px solid var(--line-soft); }
+  .side .adv { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; font-weight: 600; color: var(--gold); }
+
   .rosters { display: grid; grid-template-columns: 1fr 1fr; }
   @media (max-width: 780px) { .rosters { grid-template-columns: 1fr; } }
   .col { padding: 0; }
@@ -365,7 +371,7 @@
   <div class="masthead">
     <div class="brand">
       <a class="home" href="./">&larr; <img class="sg-mini" src="piper.svg" alt="">DadsFFL</a>
-      <div class="eyebrow">2026 Regular Season</div>
+      <div class="eyebrow">2026 Season</div>
       <h1 id="title">Scoreboard</h1>
       <p class="sub">Each week's four DADS matchups, scored live from ESPN box scores against the roster each team actually carried that week. Lineups are set on each team's page.</p>
     </div>
@@ -429,7 +435,7 @@
   };
 
   // 2026 regular season (weeks 1-15), from the commissioner's weekly stats workbook. Weeks 16-17 are the playoffs.
-  // Playoffs: add 16: [[...],...] and 17: [[...],...] to SCHEDULE once the matchups are set.
+  // Playoffs: add 17: [[...],...] to SCHEDULE once the matchups are set, plus its PLAYOFFS entry below.
   // Keep SCHEDULE free of comments: waivers.html reads it as JSON.
   const SCHEDULE = {
     1:  [["PD","WILD"],["OS","FAB"],["SV","NUTS"],["RHR","COM"]],
@@ -446,7 +452,15 @@
     12: [["PD","OS"],["FAB","WILD"],["SV","RHR"],["COM","NUTS"]],
     13: [["PD","WILD"],["OS","FAB"],["SV","NUTS"],["RHR","COM"]],
     14: [["PD","FAB"],["OS","WILD"],["SV","COM"],["RHR","NUTS"]],
-    15: [["PD","OS"],["FAB","WILD"],["SV","RHR"],["COM","NUTS"]]
+    15: [["PD","OS"],["FAB","WILD"],["SV","RHR"],["COM","NUTS"]],
+    16: [["FAB","OS"],["RHR","NUTS"],["COM","SV"],["PD","WILD"]]
+  };
+  // Playoff game names (same order as SCHEDULE) and point advantages (Rule VII-C: 2 points per game
+  // ahead in the regular season, 1 per half game), as posted by the commissioner on 2026-12-22.
+  // The advantage is added to the team's score here only; the waiver order uses points without it.
+  const PLAYOFFS = {
+    16: { names: ["The Marshall Amp Bowl", "The Indian Hills Bowl", "The Harlau Gardens Bowl", "The LaMartine Bowl"],
+          adv: { FAB: 10, RHR: 3 } }
   };
 
   // Week-1 rosters ([slot, player, NFL team]) and every waiver move and trade since.
@@ -669,6 +683,11 @@
     return fin > 0 && fin >= gamesInWeek(n);
   }
 
+  // Playoff extras: a team's point advantage and a game's name (0 / "" in the regular season).
+  const advFor = (n, code) => ((PLAYOFFS[n] || {}).adv || {})[code] || 0;
+  const gameName = (n, i) => ((PLAYOFFS[n] || {}).names || [])[i] || "";
+  const advNote = n => n ? `<span class="adv">includes +${fmt(n)} advantage</span>` : "";
+
   function gameLabel(g) {
     if (!g) return "";
     return g.away_abbrev + " " + (g.away_score ?? "") + " @ " + g.home_abbrev + " " + (g.home_score ?? "");
@@ -687,7 +706,8 @@
         // Checked players first, then by position, then by points.
         .sort((a, b) => b.on - a.on || (POS_ORDER[a.pos] ?? 9) - (POS_ORDER[b.pos] ?? 9) || b.pts - a.pts);
       const lineup = players.filter(p => p.on);
-      const pts = lineup.reduce((a, p) => a + p.pts, 0);
+      const adv = advFor(n, code);
+      const pts = lineup.reduce((a, p) => a + p.pts, 0) + adv;
       const all = players.reduce((a, p) => a + p.pts, 0);
       // Still to play: checked players whose game hasn't gone final (including games not loaded yet).
       const left = lineup.filter(p => p.team !== "FA" && !(p.game && p.game.state === "post")).length;
@@ -696,19 +716,21 @@
         p.locked = hasKickedOff(p);
         p.full = p.on || p.bye ? "" : fullReason(counts, p.pos);
       }
-      teams[code] = { players, pts, all, size: players.length, picked: lineup.length, left, status: lineupStatus(counts) };
+      teams[code] = { players, pts, adv, all, size: players.length, picked: lineup.length, left, status: lineupStatus(counts) };
     }
     const allFinal = weekComplete(n, stats.games);
     const started = stats.games.some(g => g.state !== "pre");
     return { teams, allFinal, started };
   }
 
-  /* ---------------- standings (completed weeks only) ---------------- */
+  /* ---------------- standings (completed regular-season weeks only) ---------------- */
+  const REGULAR_WEEKS = 15;
   async function renderStandings() {
     const S = {};
     for (const c in TEAMS) S[c] = { w: 0, l: 0, t: 0, pf: 0, pa: 0 };
     let done = 0;
     for (const w of WEEKS) {
+      if (w.n > REGULAR_WEEKS) break;
       if (!cache[w.n]) cache[w.n] = await loadWeekStats(w);
       if (!picks[w.n]) await loadPicks(w);
       const sc = scoreWeek(w.n, cache[w.n]);
@@ -817,7 +839,7 @@
     const games = SCHEDULE[cur] || [];
     if (!games.length) {
       document.getElementById("board").innerHTML = "";
-      document.getElementById("games").innerHTML = `<div class="tbd"><b>${cur >= 16 ? "Playoff matchups" : "Matchups"} for week ${cur} aren't set yet.</b> ${cur >= 16 ? "They're set after week 15. " : ""}GMs can still set their week-${cur} lineups on their team pages.</div>`;
+      document.getElementById("games").innerHTML = `<div class="tbd"><b>${cur >= 16 ? "Playoff matchups" : "Matchups"} for week ${cur} aren't set yet.</b> ${cur >= 16 ? (cur === 17 ? "They're set once the week 16 games are final. " : "They're set after week 15. ") : ""}GMs can still set their week-${cur} lineups on their team pages.</div>`;
       return;
     }
     const state = sc.allFinal ? "Final" : (sc.started ? "In progress" : "Not started");
@@ -825,8 +847,9 @@
       const A = sc.teams[a], B = sc.teams[b], diff = A.pts - B.pts;
       const c = won => won ? (sc.allFinal ? " won" : " lead") : "";
       return `<button class="tile" type="button" data-game="${i}" title="Jump to ${esc(TEAMS[a].name)} vs ${esc(TEAMS[b].name)}">
-          <span class="ln${c(diff > 0)}"><span class="ab">${esc(TEAMS[a].name)}</span><span class="sp">${fmt(A.pts)}</span></span>
-          <span class="ln${c(diff < 0)}"><span class="ab">${esc(TEAMS[b].name)}</span><span class="sp">${fmt(B.pts)}</span></span>
+          ${gameName(cur, i) ? `<span class="bowl">${esc(gameName(cur, i))}</span>` : ""}
+          <span class="ln${c(diff > 0)}"><span class="ab">${esc(TEAMS[a].name)}</span>${A.adv ? `<span class="plus" title="point advantage, included in the score">+${fmt(A.adv)}</span>` : ""}<span class="sp">${fmt(A.pts)}</span></span>
+          <span class="ln${c(diff < 0)}"><span class="ab">${esc(TEAMS[b].name)}</span>${B.adv ? `<span class="plus" title="point advantage, included in the score">+${fmt(B.adv)}</span>` : ""}<span class="sp">${fmt(B.pts)}</span></span>
           <span class="ft"><span>${state}</span><span>${diff ? (sc.allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : "tied"} &darr;</span></span>
         </button>`;
     }).join("");
@@ -835,14 +858,15 @@
       const diff = A.pts - B.pts, aw = diff > 0, bw = diff < 0;
       const cls = (won) => won ? (sc.allFinal ? " won" : " lead") : "";
       return `<div class="game" id="game-${i}">
+          ${gameName(cur, i) ? `<div class="bowl">${esc(gameName(cur, i))}</div>` : ""}
           <div class="score">
             <div class="side${cls(aw)}"><span class="meta">${esc(TEAMS[a].division)}</span>
-              <span class="nm"><a href="team.html?team=${a}&week=${cur}">${esc(TEAMS[a].name)}</a></span><span class="pts">${fmt(A.pts)}</span>
+              <span class="nm"><a href="team.html?team=${a}&week=${cur}">${esc(TEAMS[a].name)}</a></span><span class="pts">${fmt(A.pts)}</span>${advNote(A.adv)}
               <span class="sub-pts">${A.picked} checked · ${fmt(A.all)} if all ${A.size}</span></div>
             <div class="vs"><span class="v">VS</span>${pill}
               <span class="marg">${diff ? (sc.allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : "tied"}</span></div>
             <div class="side right${cls(bw)}"><span class="meta">${esc(TEAMS[b].division)}</span>
-              <span class="nm"><a href="team.html?team=${b}&week=${cur}">${esc(TEAMS[b].name)}</a></span><span class="pts">${fmt(B.pts)}</span>
+              <span class="nm"><a href="team.html?team=${b}&week=${cur}">${esc(TEAMS[b].name)}</a></span><span class="pts">${fmt(B.pts)}</span>${advNote(B.adv)}
               <span class="sub-pts">${B.picked} checked · ${fmt(B.all)} if all ${B.size}</span></div>
           </div>
           <div class="rosters">${rosterCol(a, A)}${rosterCol(b, B)}</div>

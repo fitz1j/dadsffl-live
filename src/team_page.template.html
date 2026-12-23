@@ -101,8 +101,8 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 {{TEAMS}}
   // Read from weekly.html at load time (the waiver task keeps it current):
-  // SCHEDULE, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES.
-  let SCHEDULE = {}, ROSTER_DATA = null, ROSTERS_THROUGH = 0, NFL_BYES = {}, BYE_ALIASES = {}, ALIASES = {}, TEAM_ALIASES = {};
+  // SCHEDULE, PLAYOFFS, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES.
+  let SCHEDULE = {}, ROSTER_DATA = null, ROSTERS_THROUGH = 0, NFL_BYES = {}, BYE_ALIASES = {}, ALIASES = {}, TEAM_ALIASES = {}, PLAYOFFS = {};
   const onBye = (team, week) => NFL_BYES[BYE_ALIASES[team] || team] === week;
   async function loadLeagueData() {
     const res = await fetch("weekly.html?cb=" + Date.now(), { cache: "no-store" });
@@ -111,8 +111,8 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     const a = html.indexOf("  // 2026 regular season"), b = html.indexOf("  /* ---------------- helpers ---------------- */");
     if (a < 0 || b < a) throw new Error("couldn't find the league data on the scoreboard page");
     const d = new Function(html.slice(a, b) +
-      "\nreturn { SCHEDULE, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES };")();
-    ({ SCHEDULE, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES } = d);
+      "\nreturn { SCHEDULE, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES, PLAYOFFS };")();
+    ({ SCHEDULE, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES, PLAYOFFS } = d);
   }
 
 {{HELPERS}}
@@ -159,9 +159,10 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     const lineup = players.filter(p => p.on);
     const counts = lineupCounts(players);
     for (const p of players) { p.locked = hasKickedOff(p); p.full = p.on || p.bye ? "" : fullReason(counts, p.pos); }
+    const adv = advFor(n, team);
     return {
-      players, picked: lineup.length, size: players.length,
-      pts: lineup.reduce((a, p) => a + p.pts, 0), all: players.reduce((a, p) => a + p.pts, 0),
+      players, adv, picked: lineup.length, size: players.length,
+      pts: lineup.reduce((a, p) => a + p.pts, 0) + adv, all: players.reduce((a, p) => a + p.pts, 0),
       left: lineup.filter(p => p.team !== "FA" && !(p.game && p.game.state === "post")).length,
       status: lineupStatus(counts)
     };
@@ -292,16 +293,17 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
           <span class="pts">${fmt(mine.pts)}</span><span class="sub-pts">${mine.picked} checked · ${fmt(mine.all)} if all ${mine.size}</span></div>
           <div class="vs"><span class="v">VS</span>${pill}</div>
           <div class="side right"><span class="meta">${cur >= 16 ? "Playoffs" : "Schedule"}</span><span class="nm">TBD</span>
-          <span class="sub-pts">${cur >= 16 ? "Playoff matchups are set after week 15." : "No game on the schedule."}</span></div></div>`;
+          <span class="sub-pts">${cur >= 16 ? (cur === 17 ? "Set once the week 16 games are final." : "Playoff matchups are set after week 15.") : "No game on the schedule."}</span></div></div>`;
     } else {
       const opp = scoreTeam(cur, m.opp, stats);
       const [L, R, Lc, Rc] = m.home ? [mine, opp, code, m.opp] : [opp, mine, m.opp, code];
       const diff = L.pts - R.pts;
       const cls = (won, c) => (won ? (allFinal ? " won" : " lead") : "") + (c === code ? " me" : "");
       const side = (S, c, right, won) => `<div class="side${right ? " right" : ""}${cls(won, c)}"><span class="meta">${esc(TEAMS[c].division)}</span>
-          <span class="nm"><a href="?team=${c}&week=${cur}">${esc(TEAMS[c].name)}</a></span><span class="pts">${fmt(S.pts)}</span>
+          <span class="nm"><a href="?team=${c}&week=${cur}">${esc(TEAMS[c].name)}</a></span><span class="pts">${fmt(S.pts)}</span>${advNote(S.adv)}
           <span class="sub-pts">${S.picked} checked · ${fmt(S.all)} if all ${S.size}</span></div>`;
-      $("matchup").innerHTML = `<div class="score">${side(L, Lc, false, diff > 0)}
+      const bowl = gameName(cur, gameIndex(cur, code));
+      $("matchup").innerHTML = `${bowl ? `<div class="bowl panel-bowl">${esc(bowl)}</div>` : ""}<div class="score">${side(L, Lc, false, diff > 0)}
           <div class="vs"><span class="v">VS</span>${pill}<span class="marg">${diff ? (allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : "tied"}</span>
           <a href="weekly.html?week=${cur}#game-${gameIndex(cur, code)}">scoreboard</a></div>
           ${side(R, Rc, true, diff < 0)}</div>`;
