@@ -65,7 +65,7 @@
 
   <div class="card"><div class="card-body" id="auth"><div class="status">Checking sign-in…</div></div></div>
 
-  <p class="note"><b>Only checked players count.</b> A lineup is 1&nbsp;K, 1&nbsp;QB, 3&nbsp;RB, 1&nbsp;TE, 3&nbsp;WR (wide receivers or extra tight ends), 1&nbsp;DL/LB and 1&nbsp;DB (Rule VI-A). Once a position is full its other boxes grey out. A player locks when his NFL game kicks off (Rule VI-C). Each GM can change only their own team.</p>
+  <p class="note"><b>Only checked players count.</b> A lineup is 1&nbsp;K, 1&nbsp;QB, 3&nbsp;RB, 1&nbsp;TE, 3&nbsp;WR (wide receivers or extra tight ends), 1&nbsp;DL/LB and 1&nbsp;DB (Rule VI-A). Once a position is full its other boxes grey out. A player locks when his NFL game kicks off (Rule VI-C). Each GM can change only their own team. In weeks 16 and 17, also name three tiebreakers (Rule VII-D).</p>
   <div id="pickWarn"></div>
 
   <div class="tabs" id="tabs" role="tablist"></div>
@@ -79,6 +79,7 @@
   </div>
 
   <div class="game matchup card" id="matchup"><div class="status" style="padding:14px 18px">Loading…</div></div>
+  <div class="game card" id="ties" hidden></div>
   <div class="game roster-card card" id="roster"></div>
 
   <footer>
@@ -268,6 +269,65 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     return `<span class="need ok">Lineup complete</span>`;
   }
 
+  /* ---------------- playoff tiebreakers (Rule VII-D) ---------------- */
+  // Locked for every player at the week's FIRST kickoff.
+  function firstKickoff(n) {
+    const t = Object.values(kickoffs[n] || {}).filter(k => !k.tbd).map(k => k.at);
+    return t.length ? new Date(Math.min(...t)) : null;
+  }
+  function tiesLocked(n) {
+    const k = firstKickoff(n), wk = cache[n];
+    return !!(wk && wk.games.some(g => g.state && g.state !== "pre")) || !!(k && k <= new Date());
+  }
+  let tiesHTML = null;
+  function renderTies(mine, weekHasRow) {
+    const box = $("ties");
+    let h = "";
+    if (usesTB(cur) && tbs[cur] !== undefined) {
+      const l = tbs[cur] ? tbList(cur, code, mine.players) : [];
+      const k = firstKickoff(cur), locked = tiesLocked(cur);
+      const edit = !!tbs[cur] && weekHasRow && canEdit() && (!locked || lockOverride);
+      const when = locked ? (lockOverride && canEdit() ? "Locked for GMs; you're overriding the lock." : "Locked: the week's first game has started.")
+        : "They lock at the week's first kickoff" + (k ? " (" + esc(kickoffText({ at: k })) + ")" : "") + ", even for players in later games.";
+      const warn = x => x.name && !x.on ? '<span class="no">Not in the lineup: counts as 0</span>' : "";
+      const opt = (p, sel) => `<option value="${esc(p.name)}"${sel ? " selected" : ""}>${esc(p.pos + " " + p.name + " " + p.team)}</option>`;
+      const slot = (x, i) => {
+        if (!edit) return `<div class="slot">Tiebreaker ${i + 1}<b>${x.name ? esc(x.name) : "None named"}</b>${x.on ? fmt(x.pts) + " pts" : warn(x)}</div>`;
+        const same = p => !!x.name && norm(p.name) === norm(x.name);
+        const ok = mine.players.filter(p => !p.bye && p.team !== "FA" || same(p));
+        const gone = x.name && !ok.some(same) ? `<option value="${esc(x.name)}" selected>${esc(x.name)} (not on the roster)</option>` : "";
+        return `<label>Tiebreaker ${i + 1}<select data-tb="${i}"><option value="">None</option>${gone}
+          <optgroup label="In the lineup">${ok.filter(p => p.on).map(p => opt(p, same(p))).join("")}</optgroup>
+          <optgroup label="Not in the lineup yet">${ok.filter(p => !p.on).map(p => opt(p, same(p))).join("")}</optgroup></select>${warn(x)}</label>`;
+      };
+      h = `<div class="tb-body"><h2>Tiebreakers</h2>` + (tbs[cur]
+        ? `<p>If the game ends tied, the higher-scoring first choice wins, then the second, then the third. ${when}</p><div class="tb-grid">${l.map(slot).join("")}</div>`
+        : `<p>Tiebreakers can't be read right now.</p>`) + `</div>`;
+    }
+    // Only touch the page when something changed, so the 60-second refresh can't close an open menu.
+    if (h !== tiesHTML) { box.innerHTML = tiesHTML = h; box.hidden = !h; }
+  }
+  $("ties").addEventListener("change", async e => {
+    const s = e.target.closest("select[data-tb]"); if (!s) return;
+    const n = cur, team = code, w = WEEKS.find(x => x.n === n), i = +s.dataset.tb;
+    const old = (tbs[n] || {})[team] || [null, null, null], next = old.slice();
+    const name = s.value || null, j = name ? next.indexOf(name) : -1;
+    if (j >= 0 && j !== i) next[j] = old[i];   // already named in another spot: swap the two
+    next[i] = name;
+    const redraw = () => { if (cur === n && code === team) { tiesHTML = null; render(); const el = document.querySelector(`select[data-tb="${i}"]`); if (el) el.focus(); } };
+    if (!canEdit() || (tiesLocked(n) && !lockOverride)) { showPickWarn("<b>Not changed.</b> Tiebreakers are locked: the week's first game has started."); redraw(); return; }
+    tbs[n] = Object.assign({}, tbs[n], { [team]: next });
+    saving++; tbRev++; showPickWarn("");
+    document.querySelectorAll("select[data-tb]").forEach(x => { x.disabled = true; });   // one save at a time
+    try {
+      const { error } = await sb.rpc("set_tiebreakers", { p_week_id: w.id, p_team: team, p_players: next });
+      if (error) throw new Error(error.message);
+    } catch (err) {
+      tbs[n] = Object.assign({}, tbs[n], { [team]: old });
+      showPickWarn("<b>Tiebreakers weren't saved.</b> " + esc(err.message));
+    } finally { saving--; tbRev++; redraw(); }
+  });
+
   function render() {
     if (!code || cur == null) return;
     const T = TEAMS[code], w = WEEKS.find(x => x.n === cur);
@@ -280,7 +340,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       ? `<p class="warn"><b>Rosters not yet updated for week ${cur}.</b> Waiver moves are entered through week ${ROSTERS_THROUGH}, so this week uses week-${ROSTERS_THROUGH} rosters.</p>` : "";
 
     const stats = cache[cur];
-    if (!stats) { $("matchup").innerHTML = '<div class="status" style="padding:14px 18px">Loading…</div>'; $("roster").innerHTML = ""; return; }
+    if (!stats) { $("ties").hidden = true; tiesHTML = null; $("matchup").innerHTML = '<div class="status" style="padding:14px 18px">Loading…</div>'; $("roster").innerHTML = ""; return; }
     const fin = stats.games.filter(g => g.state === "post").length, live = stats.games.filter(g => g.state === "in").length;
     $("wkMeta").textContent = "NFL Week " + cur + " · " + fin + " of " + gamesInWeek(cur) + " games final" + (live ? " · " + live + " live" : "");
     const allFinal = weekComplete(cur, stats.games), started = stats.games.some(g => g.state !== "pre");
@@ -298,17 +358,19 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       const opp = scoreTeam(cur, m.opp, stats);
       const [L, R, Lc, Rc] = m.home ? [mine, opp, code, m.opp] : [opp, mine, m.opp, code];
       const diff = L.pts - R.pts;
+      const tb = !diff && allFinal ? breakTie(cur, Lc, L, Rc, R) : null, edge = diff || (tb ? tb.win : 0);
       const cls = (won, c) => (won ? (allFinal ? " won" : " lead") : "") + (c === code ? " me" : "");
       const side = (S, c, right, won) => `<div class="side${right ? " right" : ""}${cls(won, c)}"><span class="meta">${esc(TEAMS[c].division)}</span>
           <span class="nm"><a href="?team=${c}&week=${cur}">${esc(TEAMS[c].name)}</a></span><span class="pts">${fmt(S.pts)}</span>${advNote(S.adv)}
           <span class="sub-pts">${S.picked} checked · ${fmt(S.all)} if all ${S.size}</span></div>`;
       const bowl = gameName(cur, gameIndex(cur, code));
-      $("matchup").innerHTML = `${bowl ? `<div class="bowl panel-bowl">${esc(bowl)}</div>` : ""}<div class="score">${side(L, Lc, false, diff > 0)}
-          <div class="vs"><span class="v">VS</span>${pill}<span class="marg">${diff ? (allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : "tied"}</span>
+      $("matchup").innerHTML = `${bowl ? `<div class="bowl panel-bowl">${esc(bowl)}</div>` : ""}<div class="score">${side(L, Lc, false, edge > 0)}
+          <div class="vs"><span class="v">VS</span>${pill}<span class="marg">${diff ? (allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : tb ? esc(tb.text) : "tied"}</span>
           <a href="weekly.html?week=${cur}#game-${gameIndex(cur, code)}">scoreboard</a></div>
-          ${side(R, Rc, true, diff < 0)}</div>`;
+          ${side(R, Rc, true, edge < 0)}</div>`;
     }
 
+    renderTies(mine, !!w.id);
     const editable = canEdit();
     const list = showAll ? mine.players : mine.players.filter(p => p.on);
     const left = mine.left ? ` · ${mine.left} still to play` : "";
@@ -324,6 +386,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     if (push) history.replaceState(null, "", "?team=" + code + "&week=" + n);
     renderNav(); render();
     const w = WEEKS.find(x => x.n === n);
+    if (!tbs[n]) loadTiebreakers(w).then(() => { if (cur === n && cache[n]) render(); });
     if (!kickoffs[n]) loadKickoffs(n).then(() => { if (cur === n && cache[n]) render(); });
     if (!cache[n] || !picks[n]) {
       await Promise.all([
@@ -377,7 +440,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     const w = WEEKS.find(x => x.n === cur);
     if (!w.id) return;
     try {
-      const jobs = [loadPicks(w)];
+      const jobs = [loadPicks(w), loadTiebreakers(w)];
       if (!weekComplete(cur, cache[cur].games)) jobs.push(loadWeekStats(w).then(st => { cache[cur] = st; }));
       await Promise.all(jobs);
       if (!saving) render();

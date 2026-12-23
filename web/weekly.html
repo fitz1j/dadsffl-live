@@ -245,6 +245,18 @@
   .game > .bowl, .panel-bowl { padding: 8px 18px; font-size: 14px; text-align: center; border-bottom: 1px solid var(--line-soft); }
   .side .adv { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; font-weight: 600; color: var(--gold); }
 
+  .tbs { padding: 7px 16px; border-bottom: 1px solid var(--line-soft); font-family: "IBM Plex Mono", monospace; font-size: 10.5px; line-height: 1.5; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--ink-soft); }
+  .tb-body { padding: 12px 18px 14px; }
+  .tb-body h2 { margin: 0 0 4px; font-family: Oswald, sans-serif; font-size: 16px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  .tb-body p { margin: 0 0 10px; font-size: 13px; color: var(--ink-soft); }
+  .tb-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+  @media (max-width: 640px) { .tb-grid { grid-template-columns: 1fr; } }
+  .tb-grid label, .tb-grid .slot { display: block; min-width: 0; font-size: 12px; color: var(--ink-faint); }
+  .tb-grid select { display: block; width: 100%; margin-top: 3px; padding: 8px; font: inherit; font-size: 16px; color: var(--ink); background: var(--paper-sunk); border: 1px solid var(--line); border-radius: 2px; }
+  .tb-grid select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .tb-grid .slot b { display: block; margin-top: 3px; font-size: 15px; color: var(--ink); }
+  .tb-grid .no { display: block; margin-top: 3px; color: var(--gold); font-weight: 600; }
+
   .rosters { display: grid; grid-template-columns: 1fr 1fr; }
   @media (max-width: 780px) { .rosters { grid-template-columns: 1fr; } }
   .col { padding: 0; }
@@ -688,6 +700,38 @@
   const gameName = (n, i) => ((PLAYOFFS[n] || {}).names || [])[i] || "";
   const advNote = n => n ? `<span class="adv">includes +${fmt(n)} advantage</span>` : "";
 
+  /* ---- playoff tiebreakers (Rule VII-D): three starters, in order, locked at the week's first kickoff ---- */
+  const tbs = {};        // week -> { team -> [player 1, player 2, player 3] }; null if they couldn't be read
+  let tbRev = 0;         // bumped on every edit, so a slower read can't overwrite a newer change
+  const usesTB = n => n >= 16;
+  async function loadTiebreakers(w) {
+    if (!usesTB(w.n) || !w.id) { tbs[w.n] = {}; return; }
+    const rev = tbRev;
+    try {
+      const m = {};
+      for (const r of await getJSON("/tiebreakers?week_id=eq." + w.id + "&select=team,rank,player"))
+        (m[r.team] ||= [null, null, null])[r.rank - 1] = r.player;
+      if (rev === tbRev) tbs[w.n] = m;
+    } catch (e) { console.warn("tiebreakers unavailable", e); if (rev === tbRev && !tbs[w.n]) tbs[w.n] = null; }
+  }
+  // [{name, on, pts}] in order. A player who wasn't started (or wasn't named) counts as 0.
+  function tbList(n, code, players) {
+    return ((tbs[n] || {})[code] || [null, null, null]).map(name => {
+      const p = name && players.find(x => norm(x.name) === norm(name));
+      return { name, on: !!(p && p.on), pts: p && p.on ? p.pts : 0 };
+    });
+  }
+  // For a tied final: { win: 1 (first team) | -1 (second) | 0 (coin toss), text }, or null if tiebreakers can't be read.
+  function breakTie(n, a, A, b, B) {
+    if (!usesTB(n) || !tbs[n]) return null;
+    const x = tbList(n, a, A.players), y = tbList(n, b, B.players);
+    for (let i = 0; i < 3; i++) if (x[i].pts !== y[i].pts) {
+      const win = x[i].pts > y[i].pts ? 1 : -1;
+      return { win, text: "tiebreaker " + (i + 1) + ": " + fmt(Math.max(x[i].pts, y[i].pts)) + "\u2013" + fmt(Math.min(x[i].pts, y[i].pts)) };
+    }
+    return { win: 0, text: "tied \u00b7 coin toss" };
+  }
+
   function gameLabel(g) {
     if (!g) return "";
     return g.away_abbrev + " " + (g.away_score ?? "") + " @ " + g.home_abbrev + " " + (g.home_score ?? "");
@@ -813,11 +857,19 @@
     return `<span class="need ok">Lineup complete</span>`;
   }
 
+  function tbLine(code, t) {
+    if (!usesTB(cur) || !tbs[cur]) return "";
+    const l = tbList(cur, code, t.players);
+    return `<div class="tbs"><b>Tiebreakers</b> ${l.some(x => x.name)
+      ? l.map((x, i) => `${i + 1}. ${x.name ? esc(x.name) + (x.on ? " (" + fmt(x.pts) + ")" : " (not in lineup, 0)") : "none"}`).join(" · ")
+      : "none named"}</div>`;
+  }
+
   function rosterCol(code, t) {
     const list = showAll ? t.players : t.players.filter(p => p.on);
     const left = t.left ? ` · ${t.left} still to play` : "";
     return `<div class="col">
-        <div class="col-head"><span>${esc(TEAMS[code].abbrev)} roster<a class="tp" href="team.html?team=${code}&week=${cur}">team page &rarr;</a><button class="copy-btn" type="button" data-copy="${code}"${t.picked ? "" : " disabled"} title="Copy checked players as Position Player Team, one per line">Copy lineup</button></span><span class="cnt"><b>${t.picked}</b> of ${t.players.length} checked${left}${needLine(t.status)}</span></div>
+        <div class="col-head"><span>${esc(TEAMS[code].abbrev)} roster<a class="tp" href="team.html?team=${code}&week=${cur}">team page &rarr;</a><button class="copy-btn" type="button" data-copy="${code}"${t.picked ? "" : " disabled"} title="Copy checked players as Position Player Team, one per line">Copy lineup</button></span><span class="cnt"><b>${t.picked}</b> of ${t.players.length} checked${left}${needLine(t.status)}</span></div>${tbLine(code, t)}
         ${list.map(p => playerLine(p, code)).join("") || '<div class="plr zero"><span></span><span class="who"><span class="s none">No players checked yet.</span></span><span></span></div>'}
       </div>`;
   }
@@ -845,17 +897,19 @@
     const state = sc.allFinal ? "Final" : (sc.started ? "In progress" : "Not started");
     document.getElementById("board").innerHTML = games.map(([a, b], i) => {
       const A = sc.teams[a], B = sc.teams[b], diff = A.pts - B.pts;
+      const tb = !diff && sc.allFinal ? breakTie(cur, a, A, b, B) : null, edge = diff || (tb ? tb.win : 0);
       const c = won => won ? (sc.allFinal ? " won" : " lead") : "";
       return `<button class="tile" type="button" data-game="${i}" title="Jump to ${esc(TEAMS[a].name)} vs ${esc(TEAMS[b].name)}">
           ${gameName(cur, i) ? `<span class="bowl">${esc(gameName(cur, i))}</span>` : ""}
-          <span class="ln${c(diff > 0)}"><span class="ab">${esc(TEAMS[a].name)}</span>${A.adv ? `<span class="plus" title="point advantage, included in the score">+${fmt(A.adv)}</span>` : ""}<span class="sp">${fmt(A.pts)}</span></span>
-          <span class="ln${c(diff < 0)}"><span class="ab">${esc(TEAMS[b].name)}</span>${B.adv ? `<span class="plus" title="point advantage, included in the score">+${fmt(B.adv)}</span>` : ""}<span class="sp">${fmt(B.pts)}</span></span>
-          <span class="ft"><span>${state}</span><span>${diff ? (sc.allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : "tied"} &darr;</span></span>
+          <span class="ln${c(edge > 0)}"><span class="ab">${esc(TEAMS[a].name)}</span>${A.adv ? `<span class="plus" title="point advantage, included in the score">+${fmt(A.adv)}</span>` : ""}<span class="sp">${fmt(A.pts)}</span></span>
+          <span class="ln${c(edge < 0)}"><span class="ab">${esc(TEAMS[b].name)}</span>${B.adv ? `<span class="plus" title="point advantage, included in the score">+${fmt(B.adv)}</span>` : ""}<span class="sp">${fmt(B.pts)}</span></span>
+          <span class="ft"><span>${state}</span><span>${diff ? (sc.allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : tb ? (tb.win ? "tiebreaker" : "coin toss") : "tied"} &darr;</span></span>
         </button>`;
     }).join("");
     document.getElementById("games").innerHTML = games.map(([a, b], i) => {
       const A = sc.teams[a], B = sc.teams[b];
-      const diff = A.pts - B.pts, aw = diff > 0, bw = diff < 0;
+      const diff = A.pts - B.pts, tb = !diff && sc.allFinal ? breakTie(cur, a, A, b, B) : null;
+      const edge = diff || (tb ? tb.win : 0), aw = edge > 0, bw = edge < 0;
       const cls = (won) => won ? (sc.allFinal ? " won" : " lead") : "";
       return `<div class="game" id="game-${i}">
           ${gameName(cur, i) ? `<div class="bowl">${esc(gameName(cur, i))}</div>` : ""}
@@ -864,7 +918,7 @@
               <span class="nm"><a href="team.html?team=${a}&week=${cur}">${esc(TEAMS[a].name)}</a></span><span class="pts">${fmt(A.pts)}</span>${advNote(A.adv)}
               <span class="sub-pts">${A.picked} checked · ${fmt(A.all)} if all ${A.size}</span></div>
             <div class="vs"><span class="v">VS</span>${pill}
-              <span class="marg">${diff ? (sc.allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : "tied"}</span></div>
+              <span class="marg">${diff ? (sc.allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : tb ? esc(tb.text) : "tied"}</span></div>
             <div class="side right${cls(bw)}"><span class="meta">${esc(TEAMS[b].division)}</span>
               <span class="nm"><a href="team.html?team=${b}&week=${cur}">${esc(TEAMS[b].name)}</a></span><span class="pts">${fmt(B.pts)}</span>${advNote(B.adv)}
               <span class="sub-pts">${B.picked} checked · ${fmt(B.all)} if all ${B.size}</span></div>
@@ -880,6 +934,7 @@
     if (push) history.replaceState(null, "", "?week=" + n);
     renderWeek();
     const w = WEEKS.find(x => x.n === n);
+    if (!tbs[n]) loadTiebreakers(w).then(() => { if (cur === n && cache[n]) renderWeek(); });
     if (!kickoffs[n]) loadKickoffs(n).then(() => { if (cur === n && cache[n]) renderWeek(); });
     if (!cache[n] || !picks[n]) {
       await Promise.all([cache[n] ? null : loadWeekStats(w).then(st => { cache[n] = st; }), picks[n] ? null : loadPicks(w)]);
@@ -894,7 +949,7 @@
     if (cur == null || !cache[cur] || saving) return;
     const w = WEEKS.find(x => x.n === cur);
     try {
-      const jobs = [loadPicks(w)];
+      const jobs = [loadPicks(w), loadTiebreakers(w)];
       if (!weekComplete(cur, cache[cur].games)) jobs.push(loadWeekStats(w).then(st => { cache[cur] = st; }));
       await Promise.all(jobs);
       if (!saving) { renderWeek(); renderStandings(); }
