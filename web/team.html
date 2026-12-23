@@ -239,6 +239,12 @@
   .vs .v { font-family: Oswald, sans-serif; font-size: 12px; letter-spacing: 0.16em; color: var(--ink-faint); }
   .vs .marg { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; color: var(--gold); font-weight: 600; margin-top: 3px; white-space: nowrap; }
 
+  .bowl { font-family: Oswald, sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--turf); }
+  .tile .plus { font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 600; color: var(--gold); margin-right: auto; }
+  .tile .bowl { display: block; font-size: 11px; margin-bottom: 3px; }
+  .game > .bowl, .panel-bowl { padding: 8px 18px; font-size: 14px; text-align: center; border-bottom: 1px solid var(--line-soft); }
+  .side .adv { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; font-weight: 600; color: var(--gold); }
+
   .rosters { display: grid; grid-template-columns: 1fr 1fr; }
   @media (max-width: 780px) { .rosters { grid-template-columns: 1fr; } }
   .col { padding: 0; }
@@ -457,8 +463,8 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   };
 
   // Read from weekly.html at load time (the waiver task keeps it current):
-  // SCHEDULE, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES.
-  let SCHEDULE = {}, ROSTER_DATA = null, ROSTERS_THROUGH = 0, NFL_BYES = {}, BYE_ALIASES = {}, ALIASES = {}, TEAM_ALIASES = {};
+  // SCHEDULE, PLAYOFFS, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES.
+  let SCHEDULE = {}, ROSTER_DATA = null, ROSTERS_THROUGH = 0, NFL_BYES = {}, BYE_ALIASES = {}, ALIASES = {}, TEAM_ALIASES = {}, PLAYOFFS = {};
   const onBye = (team, week) => NFL_BYES[BYE_ALIASES[team] || team] === week;
   async function loadLeagueData() {
     const res = await fetch("weekly.html?cb=" + Date.now(), { cache: "no-store" });
@@ -467,8 +473,8 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     const a = html.indexOf("  // 2026 regular season"), b = html.indexOf("  /* ---------------- helpers ---------------- */");
     if (a < 0 || b < a) throw new Error("couldn't find the league data on the scoreboard page");
     const d = new Function(html.slice(a, b) +
-      "\nreturn { SCHEDULE, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES };")();
-    ({ SCHEDULE, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES } = d);
+      "\nreturn { SCHEDULE, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES, PLAYOFFS };")();
+    ({ SCHEDULE, ROSTER_DATA, ROSTERS_THROUGH, NFL_BYES, BYE_ALIASES, ALIASES, TEAM_ALIASES, PLAYOFFS } = d);
   }
 
   /* ---------------- helpers ---------------- */
@@ -645,6 +651,11 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     return fin > 0 && fin >= gamesInWeek(n);
   }
 
+  // Playoff extras: a team's point advantage and a game's name (0 / "" in the regular season).
+  const advFor = (n, code) => ((PLAYOFFS[n] || {}).adv || {})[code] || 0;
+  const gameName = (n, i) => ((PLAYOFFS[n] || {}).names || [])[i] || "";
+  const advNote = n => n ? `<span class="adv">includes +${fmt(n)} advantage</span>` : "";
+
   function gameLabel(g) {
     if (!g) return "";
     return g.away_abbrev + " " + (g.away_score ?? "") + " @ " + g.home_abbrev + " " + (g.home_score ?? "");
@@ -692,9 +703,10 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     const lineup = players.filter(p => p.on);
     const counts = lineupCounts(players);
     for (const p of players) { p.locked = hasKickedOff(p); p.full = p.on || p.bye ? "" : fullReason(counts, p.pos); }
+    const adv = advFor(n, team);
     return {
-      players, picked: lineup.length, size: players.length,
-      pts: lineup.reduce((a, p) => a + p.pts, 0), all: players.reduce((a, p) => a + p.pts, 0),
+      players, adv, picked: lineup.length, size: players.length,
+      pts: lineup.reduce((a, p) => a + p.pts, 0) + adv, all: players.reduce((a, p) => a + p.pts, 0),
       left: lineup.filter(p => p.team !== "FA" && !(p.game && p.game.state === "post")).length,
       status: lineupStatus(counts)
     };
@@ -825,16 +837,17 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
           <span class="pts">${fmt(mine.pts)}</span><span class="sub-pts">${mine.picked} checked · ${fmt(mine.all)} if all ${mine.size}</span></div>
           <div class="vs"><span class="v">VS</span>${pill}</div>
           <div class="side right"><span class="meta">${cur >= 16 ? "Playoffs" : "Schedule"}</span><span class="nm">TBD</span>
-          <span class="sub-pts">${cur >= 16 ? "Playoff matchups are set after week 15." : "No game on the schedule."}</span></div></div>`;
+          <span class="sub-pts">${cur >= 16 ? (cur === 17 ? "Set once the week 16 games are final." : "Playoff matchups are set after week 15.") : "No game on the schedule."}</span></div></div>`;
     } else {
       const opp = scoreTeam(cur, m.opp, stats);
       const [L, R, Lc, Rc] = m.home ? [mine, opp, code, m.opp] : [opp, mine, m.opp, code];
       const diff = L.pts - R.pts;
       const cls = (won, c) => (won ? (allFinal ? " won" : " lead") : "") + (c === code ? " me" : "");
       const side = (S, c, right, won) => `<div class="side${right ? " right" : ""}${cls(won, c)}"><span class="meta">${esc(TEAMS[c].division)}</span>
-          <span class="nm"><a href="?team=${c}&week=${cur}">${esc(TEAMS[c].name)}</a></span><span class="pts">${fmt(S.pts)}</span>
+          <span class="nm"><a href="?team=${c}&week=${cur}">${esc(TEAMS[c].name)}</a></span><span class="pts">${fmt(S.pts)}</span>${advNote(S.adv)}
           <span class="sub-pts">${S.picked} checked · ${fmt(S.all)} if all ${S.size}</span></div>`;
-      $("matchup").innerHTML = `<div class="score">${side(L, Lc, false, diff > 0)}
+      const bowl = gameName(cur, gameIndex(cur, code));
+      $("matchup").innerHTML = `${bowl ? `<div class="bowl panel-bowl">${esc(bowl)}</div>` : ""}<div class="score">${side(L, Lc, false, diff > 0)}
           <div class="vs"><span class="v">VS</span>${pill}<span class="marg">${diff ? (allFinal ? "by " : "up ") + fmt(Math.abs(diff)) : "tied"}</span>
           <a href="weekly.html?week=${cur}#game-${gameIndex(cur, code)}">scoreboard</a></div>
           ${side(R, Rc, true, diff < 0)}</div>`;
