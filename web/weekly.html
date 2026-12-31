@@ -447,7 +447,7 @@
   };
 
   // 2026 regular season (weeks 1-15), from the commissioner's weekly stats workbook. Weeks 16-17 are the playoffs.
-  // Playoffs: add 17: [[...],...] to SCHEDULE once the matchups are set, plus its PLAYOFFS entry below.
+  // Playoff matchups are added by hand, with a PLAYOFFS entry below. Week 17 is from the WK16 stats workbook.
   // Keep SCHEDULE free of comments: waivers.html reads it as JSON.
   const SCHEDULE = {
     1:  [["PD","WILD"],["OS","FAB"],["SV","NUTS"],["RHR","COM"]],
@@ -465,14 +465,17 @@
     13: [["PD","WILD"],["OS","FAB"],["SV","NUTS"],["RHR","COM"]],
     14: [["PD","FAB"],["OS","WILD"],["SV","COM"],["RHR","NUTS"]],
     15: [["PD","OS"],["FAB","WILD"],["SV","RHR"],["COM","NUTS"]],
-    16: [["FAB","OS"],["RHR","NUTS"],["COM","SV"],["PD","WILD"]]
+    16: [["FAB","OS"],["RHR","NUTS"],["COM","SV"],["PD","WILD"]],
+    17: [["NUTS","OS"],["FAB","RHR"],["PD","SV"],["COM","WILD"]]
   };
   // Playoff game names (same order as SCHEDULE) and point advantages (Rule VII-C: 2 points per game
-  // ahead in the regular season, 1 per half game), as posted by the commissioner on 2026-12-22.
+  // ahead in the regular season, 1 per half game), as posted by the commissioner (week 16 on 2026-12-22, week 17 in 2026weeklystatsWK16.xlsx).
   // The advantage is added to the team's score here only; the waiver order uses points without it.
   const PLAYOFFS = {
     16: { names: ["The Marshall Amp Bowl", "The Indian Hills Bowl", "The Harlau Gardens Bowl", "The LaMartine Bowl"],
-          adv: { FAB: 10, RHR: 3 } }
+          adv: { FAB: 10, RHR: 3 } },
+    17: { names: ["The Corleone Bowl", "Third Place Game", "The Toilet Bowl", "3rd Pick Game"],
+          adv: { NUTS: 4, FAB: 2, PD: 1, COM: 4 } }
   };
 
   // Week-1 rosters ([slot, player, NFL team]) and every waiver move and trade since.
